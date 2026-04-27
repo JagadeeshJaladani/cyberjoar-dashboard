@@ -1,0 +1,930 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FUSION-GRID — CyberJoar AI Intelligence Dashboard</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+  <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700&family=Rajdhani:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #060810;
+      --panel: #0b0e1a;
+      --border: #1a2238;
+      --osint: #00e5a0;
+      --humint: #ffc107;
+      --imint: #ff4757;
+      --text-dim: #3d4f6b;
+      --text-mid: #7a90b4;
+      --text-bright: #c4d4ee;
+      --mono: 'Share Tech Mono', 'Courier New', monospace;
+      --head: 'Orbitron', monospace;
+      --body: 'Rajdhani', sans-serif;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    html, body {
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text-mid);
+      font-family: var(--mono);
+    }
+
+    body {
+      display: grid;
+      grid-template-rows: 48px 1fr;
+      grid-template-columns: 272px 1fr 262px;
+    }
+
+    /* ─── HEADER ─── */
+    header {
+      grid-column: 1 / -1;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      padding: 0 16px;
+      gap: 16px;
+      z-index: 999;
+    }
+
+    .logo {
+      font-family: var(--head);
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--osint);
+      letter-spacing: 2px;
+      text-shadow: 0 0 14px rgba(0,229,160,0.45);
+      white-space: nowrap;
+    }
+
+    .h-sep { width: 1px; height: 22px; background: var(--border); flex-shrink: 0; }
+
+    .h-tag {
+      font-size: 10px;
+      letter-spacing: 1.5px;
+      color: var(--text-dim);
+      white-space: nowrap;
+    }
+
+    #node-count { color: var(--text-bright); }
+
+    .h-sources {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-left: auto;
+    }
+
+    .src-pill {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 10px;
+      letter-spacing: 1px;
+      color: var(--text-dim);
+    }
+
+    .dot {
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .dot.green { background: var(--osint); animation: blip 2s infinite; box-shadow: 0 0 5px var(--osint); }
+    .dot.amber { background: var(--humint); animation: blip 2s 0.7s infinite; box-shadow: 0 0 5px var(--humint); }
+    .dot.red   { background: var(--imint);  animation: blip 2s 1.4s infinite; box-shadow: 0 0 5px var(--imint); }
+
+    @keyframes blip {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.3; }
+    }
+
+    #clock {
+      font-size: 12px;
+      color: var(--text-bright);
+      letter-spacing: 2px;
+      min-width: 90px;
+      text-align: right;
+    }
+
+    /* ─── SIDEBARS ─── */
+    .sidebar {
+      background: var(--panel);
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .sidebar::-webkit-scrollbar { width: 2px; }
+    .sidebar::-webkit-scrollbar-thumb { background: var(--border); }
+    .sidebar-left { border-right: 1px solid var(--border); }
+    .sidebar-right { border-left: 1px solid var(--border); }
+
+    /* ─── SECTION ─── */
+    .section { display: flex; flex-direction: column; gap: 8px; }
+
+    .sec-head {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding-bottom: 7px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .sec-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .sec-title {
+      font-family: var(--body);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 2.5px;
+      text-transform: uppercase;
+      color: var(--text-bright);
+    }
+
+    .sec-badge {
+      margin-left: auto;
+      font-size: 10px;
+      padding: 1px 6px;
+      border-radius: 2px;
+      background: rgba(255,255,255,0.04);
+      color: var(--text-mid);
+    }
+
+    /* ─── SOURCE ROW ─── */
+    .src-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 5px 8px;
+      border-radius: 3px;
+      font-size: 11px;
+      background: rgba(255,255,255,0.02);
+    }
+    .src-row.active { border-left: 2px solid var(--osint); background: rgba(0,229,160,0.04); }
+    .src-row .src-name { color: var(--text-bright); }
+    .src-row .src-val { font-size: 11px; color: var(--osint); }
+
+    /* ─── DROP ZONE ─── */
+    .drop-zone {
+      border: 1px dashed var(--border);
+      border-radius: 4px;
+      padding: 14px 10px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s;
+      font-size: 10px;
+      color: var(--text-dim);
+      letter-spacing: 1px;
+      line-height: 1.8;
+      user-select: none;
+    }
+    .drop-zone:hover, .drop-zone.over {
+      border-color: var(--humint);
+      background: rgba(255,193,7,0.05);
+      color: var(--humint);
+    }
+    .drop-zone.imint:hover, .drop-zone.imint.over {
+      border-color: var(--imint);
+      background: rgba(255,71,87,0.05);
+      color: var(--imint);
+    }
+    .drop-icon { font-size: 20px; display: block; margin-bottom: 3px; }
+    .drop-hint { font-size: 9px; color: var(--text-dim); margin-top: 4px; letter-spacing: 0.8px; }
+
+    /* ─── STATS ─── */
+    .stat-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 10px;
+    }
+    .stat-label { width: 42px; flex-shrink: 0; }
+    .stat-track {
+      flex: 1;
+      height: 3px;
+      background: var(--border);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+    .stat-fill {
+      height: 100%;
+      border-radius: 2px;
+      width: 0%;
+      transition: width 0.6s ease;
+    }
+    .stat-n { width: 20px; text-align: right; color: var(--text-bright); }
+
+    /* ─── MAP ─── */
+    #map-wrap {
+      position: relative;
+      overflow: hidden;
+    }
+    #map { width: 100%; height: calc(100vh - 48px); }
+
+    .map-label {
+      position: absolute;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(11,14,26,0.88);
+      border: 1px solid var(--border);
+      padding: 4px 14px;
+      font-size: 9px;
+      letter-spacing: 2.5px;
+      color: var(--text-dim);
+      z-index: 500;
+      pointer-events: none;
+      text-transform: uppercase;
+    }
+
+    /* ─── LEAFLET CUSTOM POPUP ─── */
+    .cj-popup .leaflet-popup-content-wrapper {
+      background: rgba(9,12,22,0.97) !important;
+      border: 1px solid #1a2238 !important;
+      border-radius: 4px !important;
+      color: #7a90b4;
+      font-family: 'Share Tech Mono', monospace;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.7) !important;
+      padding: 0 !important;
+    }
+    .cj-popup .leaflet-popup-content { margin: 0 !important; }
+    .cj-popup .leaflet-popup-tip-container { display: none; }
+
+    .popup-body { padding: 12px; min-width: 210px; max-width: 270px; }
+    .popup-type { font-size: 9px; letter-spacing: 2px; margin-bottom: 4px; text-transform: uppercase; }
+    .popup-title {
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 14px; font-weight: 700;
+      color: #c4d4ee; margin-bottom: 5px; line-height: 1.3;
+    }
+    .popup-desc { font-size: 10px; color: #7a90b4; line-height: 1.55; margin-bottom: 8px; }
+    .popup-img { width: 100%; max-height: 110px; object-fit: cover; border-radius: 3px; border: 1px solid #1a2238; display: block; }
+    .popup-foot {
+      display: flex; justify-content: space-between;
+      font-size: 9px; color: #3d4f6b;
+      margin-top: 8px; padding-top: 6px;
+      border-top: 1px solid #1a2238;
+    }
+
+    /* ─── RIGHT PANEL ─── */
+    .node-card {
+      background: rgba(255,255,255,0.02);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 12px;
+    }
+    .node-id {
+      font-family: var(--head);
+      font-size: 10px;
+      letter-spacing: 1px;
+      margin-bottom: 5px;
+    }
+    .type-tag {
+      display: inline-block;
+      font-size: 9px; padding: 1px 7px;
+      border-radius: 2px; letter-spacing: 1.5px;
+      text-transform: uppercase; margin-bottom: 7px;
+    }
+    .tag-OSINT  { background: rgba(0,229,160,0.12); color: var(--osint); }
+    .tag-HUMINT { background: rgba(255,193,7,0.12); color: var(--humint); }
+    .tag-IMINT  { background: rgba(255,71,87,0.12); color: var(--imint); }
+
+    .node-title {
+      font-family: var(--body);
+      font-size: 14px; font-weight: 700;
+      color: var(--text-bright); margin-bottom: 6px; line-height: 1.3;
+    }
+    .node-desc { font-size: 10px; color: var(--text-mid); line-height: 1.6; margin-bottom: 8px; }
+    .meta-row {
+      display: flex; justify-content: space-between;
+      font-size: 10px; padding: 3px 0;
+      border-bottom: 1px solid rgba(255,255,255,0.03);
+    }
+    .m-key { color: var(--text-dim); }
+    .m-val { color: var(--text-bright); }
+    .node-img { width: 100%; max-height: 130px; object-fit: cover; border-radius: 3px; margin-top: 8px; border: 1px solid var(--border); }
+
+    .empty-msg {
+      text-align: center;
+      padding: 28px 10px;
+      font-size: 10px;
+      color: var(--text-dim);
+      letter-spacing: 1px;
+      line-height: 2;
+    }
+
+    /* ─── LOG ─── */
+    .log-item {
+      display: flex; gap: 8px;
+      padding: 5px 0;
+      border-bottom: 1px solid rgba(255,255,255,0.03);
+      font-size: 10px; line-height: 1.5;
+    }
+    .log-t { color: var(--text-dim); flex-shrink: 0; }
+    .log-m { color: var(--text-mid); }
+
+    /* ─── IMINT MODAL ─── */
+    #imint-modal {
+      display: none;
+      position: fixed; inset: 0;
+      background: rgba(6,8,16,0.92);
+      z-index: 2000;
+      align-items: center;
+      justify-content: center;
+    }
+    #imint-modal.open { display: flex; }
+
+    .modal-box {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-top: 2px solid var(--imint);
+      padding: 22px;
+      width: 370px;
+      border-radius: 4px;
+    }
+    .modal-title {
+      font-family: var(--head);
+      font-size: 11px; color: var(--imint);
+      letter-spacing: 2px; margin-bottom: 14px;
+    }
+    #modal-preview img {
+      width: 100%; max-height: 120px;
+      object-fit: cover; border-radius: 3px;
+      border: 1px solid var(--border);
+      display: block; margin-bottom: 12px;
+    }
+    .modal-box label {
+      display: block; font-size: 9px;
+      color: var(--text-dim); letter-spacing: 1.5px;
+      text-transform: uppercase; margin: 10px 0 4px;
+    }
+    .modal-box input, .modal-box textarea {
+      width: 100%;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid var(--border);
+      color: var(--text-bright);
+      font-family: var(--mono); font-size: 12px;
+      padding: 7px 10px; border-radius: 3px; outline: none;
+    }
+    .modal-box input:focus, .modal-box textarea:focus {
+      border-color: var(--imint);
+      background: rgba(255,71,87,0.04);
+    }
+    .modal-btns { display: flex; gap: 10px; margin-top: 18px; }
+    .btn {
+      padding: 8px 14px; font-family: var(--mono);
+      font-size: 10px; letter-spacing: 1.5px;
+      border: none; border-radius: 3px;
+      cursor: pointer; text-transform: uppercase;
+    }
+    .btn-ok { background: var(--imint); color: #060810; flex: 1; }
+    .btn-ok:hover { filter: brightness(1.15); }
+    .btn-cancel { background: transparent; border: 1px solid var(--border); color: var(--text-mid); }
+    .btn-cancel:hover { border-color: var(--text-mid); color: var(--text-bright); }
+
+    /* ─── COORD HINT ─── */
+    .coord-hint {
+      font-size: 9px; color: var(--text-dim);
+      letter-spacing: 0.8px; padding: 4px 6px;
+      margin-top: 4px;
+    }
+  </style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div class="logo">CYBERJOAR // FUSION-GRID</div>
+  <div class="h-sep"></div>
+  <span class="h-tag">MULTI-SOURCE INTELLIGENCE DASHBOARD</span>
+  <div class="h-sep"></div>
+  <span class="h-tag" id="node-count">0 NODES ACTIVE</span>
+  <div class="h-sources">
+    <div class="src-pill"><div class="dot green"></div><span>MONGODB</span></div>
+    <div class="src-pill"><div class="dot green"></div><span>AWS S3</span></div>
+    <div class="src-pill"><div class="dot amber"></div><span>HUMINT</span></div>
+    <div class="src-pill"><div class="dot red"></div><span>IMINT</span></div>
+    <div class="h-sep"></div>
+    <div id="clock">--:--:-- UTC</div>
+  </div>
+</header>
+
+<!-- LEFT SIDEBAR -->
+<aside class="sidebar sidebar-left">
+
+  <!-- OSINT -->
+  <div class="section">
+    <div class="sec-head">
+      <div class="sec-dot" style="background:var(--osint);box-shadow:0 0 6px var(--osint)"></div>
+      <span class="sec-title">OSINT FEEDS</span>
+      <span class="sec-badge" id="osint-badge">0</span>
+    </div>
+    <div class="src-row active">
+      <span class="src-name">● MongoDB Atlas</span>
+      <span class="src-val" id="mongo-val">0 nodes</span>
+    </div>
+    <div class="src-row active">
+      <span class="src-name">● AWS S3 Bucket</span>
+      <span class="src-val" id="s3-val">0 nodes</span>
+    </div>
+  </div>
+
+  <!-- HUMINT -->
+  <div class="section">
+    <div class="sec-head">
+      <div class="sec-dot" style="background:var(--humint);box-shadow:0 0 6px var(--humint)"></div>
+      <span class="sec-title">HUMINT UPLOAD</span>
+      <span class="sec-badge" id="humint-badge">0</span>
+    </div>
+    <div class="drop-zone" id="humint-dz" onclick="document.getElementById('humint-inp').click()">
+      <span class="drop-icon">📂</span>
+      DROP CSV / JSON<br>
+      <span class="drop-hint">FIELD REPORTS &amp; MANUAL INTEL</span>
+    </div>
+    <input type="file" id="humint-inp" accept=".csv,.json" style="display:none">
+    <div class="coord-hint">Required fields: lat, lng, title, description</div>
+  </div>
+
+  <!-- IMINT -->
+  <div class="section">
+    <div class="sec-head">
+      <div class="sec-dot" style="background:var(--imint);box-shadow:0 0 6px var(--imint)"></div>
+      <span class="sec-title">IMINT UPLOAD</span>
+      <span class="sec-badge" id="imint-badge">0</span>
+    </div>
+    <div class="drop-zone imint" id="imint-dz" onclick="document.getElementById('imint-inp').click()">
+      <span class="drop-icon">🛰️</span>
+      DROP JPG / JPEG<br>
+      <span class="drop-hint">SATELLITE &amp; FIELD IMAGERY</span>
+    </div>
+    <input type="file" id="imint-inp" accept=".jpg,.jpeg,image/jpeg" style="display:none">
+    <div class="coord-hint">You'll be prompted for coordinates after upload.</div>
+  </div>
+
+  <!-- STATS -->
+  <div class="section">
+    <div class="sec-head">
+      <span class="sec-title">NODE DISTRIBUTION</span>
+    </div>
+    <div class="stat-row">
+      <span class="stat-label" style="color:var(--osint)">OSINT</span>
+      <div class="stat-track"><div class="stat-fill" id="bar-osint" style="background:var(--osint)"></div></div>
+      <span class="stat-n" id="n-osint">0</span>
+    </div>
+    <div class="stat-row">
+      <span class="stat-label" style="color:var(--humint)">HUMINT</span>
+      <div class="stat-track"><div class="stat-fill" id="bar-humint" style="background:var(--humint)"></div></div>
+      <span class="stat-n" id="n-humint">0</span>
+    </div>
+    <div class="stat-row">
+      <span class="stat-label" style="color:var(--imint)">IMINT</span>
+      <div class="stat-track"><div class="stat-fill" id="bar-imint" style="background:var(--imint)"></div></div>
+      <span class="stat-n" id="n-imint">0</span>
+    </div>
+  </div>
+
+</aside>
+
+<!-- MAP -->
+<div id="map-wrap">
+  <div class="map-label">TERRAIN GRID // ACTIVE SURVEILLANCE NETWORK</div>
+  <div id="map"></div>
+</div>
+
+<!-- RIGHT SIDEBAR -->
+<aside class="sidebar sidebar-right">
+
+  <div class="sec-head">
+    <span class="sec-title">NODE INTELLIGENCE</span>
+  </div>
+  <div id="node-detail">
+    <div class="empty-msg">HOVER OVER A NODE<br>TO VIEW INTELLIGENCE<br>─────────────<br>AWAITING INPUT</div>
+  </div>
+
+  <div class="sec-head" style="margin-top:4px;">
+    <span class="sec-title">ACTIVITY LOG</span>
+  </div>
+  <div id="activity-log">
+    <div class="empty-msg">NO ACTIVITY YET</div>
+  </div>
+
+</aside>
+
+<!-- IMINT MODAL -->
+<div id="imint-modal">
+  <div class="modal-box">
+    <div class="modal-title">IMINT // IMAGE INGESTION</div>
+    <div id="modal-preview"></div>
+    <label>LATITUDE</label>
+    <input type="number" id="m-lat" placeholder="e.g. 28.6139" step="any">
+    <label>LONGITUDE</label>
+    <input type="number" id="m-lng" placeholder="e.g. 77.2090" step="any">
+    <label>NODE TITLE (OPTIONAL)</label>
+    <input type="text" id="m-title" placeholder="Imagery label...">
+    <label>NOTES (OPTIONAL)</label>
+    <textarea id="m-desc" rows="2" placeholder="Imagery description or observations..."></textarea>
+    <div class="modal-btns">
+      <button class="btn btn-cancel" onclick="closeModal()">CANCEL</button>
+      <button class="btn btn-ok" onclick="confirmImint()">INGEST NODE</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<script>
+// ─────────────────────────────────────
+// STATE
+// ─────────────────────────────────────
+const nodes = [];
+const logs  = [];
+let pendingImint = null;
+
+// ─────────────────────────────────────
+// MAP INIT
+// ─────────────────────────────────────
+const map = L.map('map', {
+  center: [20.5937, 78.9629],
+  zoom: 5,
+  zoomControl: true,
+  attributionControl: false
+});
+
+L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+  subdomains: 'abcd',
+  maxZoom: 19
+}).addTo(map);
+
+L.control.attribution({ position: 'bottomright', prefix: '© OpenStreetMap / CartoDB' }).addTo(map);
+
+// ─────────────────────────────────────
+// MARKER COLORS
+// ─────────────────────────────────────
+const TYPE_COLOR = { OSINT: '#00e5a0', HUMINT: '#ffc107', IMINT: '#ff4757' };
+
+// ─────────────────────────────────────
+// ADD MARKER
+// ─────────────────────────────────────
+function addMarker(node) {
+  const color = TYPE_COLOR[node.type] || '#fff';
+
+  const marker = L.circleMarker([node.lat, node.lng], {
+    radius: 7,
+    fillColor: color,
+    color: '#060810',
+    weight: 1.5,
+    opacity: 1,
+    fillOpacity: 0.85
+  }).addTo(map);
+
+  const popup = L.popup({
+    className: 'cj-popup',
+    closeButton: false,
+    maxWidth: 280,
+    autoPan: false
+  }).setContent(buildPopupHTML(node));
+
+  marker.bindPopup(popup);
+
+  marker.on('mouseover', function () {
+    this.openPopup();
+    showDetail(node);
+    // Highlight
+    this.setStyle({ radius: 10, fillOpacity: 1 });
+  });
+  marker.on('mouseout', function () {
+    this.closePopup();
+    this.setStyle({ radius: 7, fillOpacity: 0.85 });
+  });
+  marker.on('click', function () {
+    showDetail(node);
+    map.setView([node.lat, node.lng], Math.max(map.getZoom(), 8));
+  });
+
+  node.marker = marker;
+}
+
+// ─────────────────────────────────────
+// POPUP HTML
+// ─────────────────────────────────────
+function buildPopupHTML(n) {
+  const c = TYPE_COLOR[n.type] || '#fff';
+  return `
+    <div class="popup-body">
+      <div class="popup-type" style="color:${c}">${n.type} // ${n.source}</div>
+      <div class="popup-title">${n.title}</div>
+      <div class="popup-desc">${n.desc || ''}</div>
+      ${n.image ? `<img class="popup-img" src="${n.image}" alt="IMINT">` : ''}
+      <div class="popup-foot">
+        <span>${n.id}</span>
+        <span>${fmtTime(n.timestamp)}</span>
+      </div>
+    </div>`;
+}
+
+function fmtTime(ts) {
+  if (!ts) return '—';
+  try {
+    const d = new Date(ts);
+    return d.toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
+  } catch { return ts; }
+}
+
+// ─────────────────────────────────────
+// RIGHT PANEL DETAIL
+// ─────────────────────────────────────
+function showDetail(n) {
+  const c = TYPE_COLOR[n.type] || '#fff';
+  const m = n.meta || {};
+  document.getElementById('node-detail').innerHTML = `
+    <div class="node-card" style="border-top:2px solid ${c}; border-color:${c}22 ${c}22 ${c}22 ${c}22; border-top-color:${c}">
+      <div class="node-id" style="color:${c}">${n.id}</div>
+      <div class="type-tag tag-${n.type}">${n.type}</div>
+      <div class="node-title">${n.title}</div>
+      <div class="node-desc">${n.desc || 'No description available.'}</div>
+      <div class="meta-row"><span class="m-key">SOURCE</span><span class="m-val">${n.source}</span></div>
+      <div class="meta-row"><span class="m-key">COORDINATES</span><span class="m-val">${(+n.lat).toFixed(4)}, ${(+n.lng).toFixed(4)}</span></div>
+      <div class="meta-row"><span class="m-key">TIMESTAMP</span><span class="m-val">${fmtTime(n.timestamp)}</span></div>
+      ${m.priority    ? `<div class="meta-row"><span class="m-key">PRIORITY</span><span class="m-val" style="color:${c}">${m.priority}</span></div>` : ''}
+      ${m.confidence  ? `<div class="meta-row"><span class="m-key">CONFIDENCE</span><span class="m-val">${m.confidence}</span></div>` : ''}
+      ${m.tags?.length ? `<div class="meta-row"><span class="m-key">TAGS</span><span class="m-val">${m.tags.join(', ')}</span></div>` : ''}
+      ${n.image ? `<img class="node-img" src="${n.image}" alt="IMINT">` : ''}
+    </div>`;
+}
+
+// ─────────────────────────────────────
+// STATS UPDATE
+// ─────────────────────────────────────
+function updateStats() {
+  const cnt = { OSINT: 0, HUMINT: 0, IMINT: 0 };
+  nodes.forEach(n => { if (cnt[n.type] !== undefined) cnt[n.type]++; });
+  const total = nodes.length;
+
+  document.getElementById('node-count').textContent = `${total} NODE${total !== 1 ? 'S' : ''} ACTIVE`;
+  document.getElementById('osint-badge').textContent  = cnt.OSINT;
+  document.getElementById('humint-badge').textContent = cnt.HUMINT;
+  document.getElementById('imint-badge').textContent  = cnt.IMINT;
+
+  document.getElementById('n-osint').textContent  = cnt.OSINT;
+  document.getElementById('n-humint').textContent = cnt.HUMINT;
+  document.getElementById('n-imint').textContent  = cnt.IMINT;
+
+  if (total > 0) {
+    document.getElementById('bar-osint').style.width  = (cnt.OSINT  / total * 100) + '%';
+    document.getElementById('bar-humint').style.width = (cnt.HUMINT / total * 100) + '%';
+    document.getElementById('bar-imint').style.width  = (cnt.IMINT  / total * 100) + '%';
+  }
+
+  const m = nodes.filter(n => n.source === 'MongoDB').length;
+  const s = nodes.filter(n => n.source === 'S3').length;
+  document.getElementById('mongo-val').textContent = `${m} node${m !== 1 ? 's' : ''}`;
+  document.getElementById('s3-val').textContent    = `${s} node${s !== 1 ? 's' : ''}`;
+}
+
+// ─────────────────────────────────────
+// ACTIVITY LOG
+// ─────────────────────────────────────
+function addLog(msg, color) {
+  const t = new Date().toISOString().split('T')[1].slice(0, 8);
+  logs.unshift({ t, msg, color: color || '' });
+  if (logs.length > 12) logs.pop();
+  const el = document.getElementById('activity-log');
+  el.innerHTML = logs.map(l =>
+    `<div class="log-item">
+      <span class="log-t">${l.t}</span>
+      <span class="log-m" style="${l.color ? 'color:' + l.color : ''}">${l.msg}</span>
+    </div>`
+  ).join('');
+}
+
+// ─────────────────────────────────────
+// MOCK OSINT DATA (MongoDB + S3)
+// ─────────────────────────────────────
+const MOCK_DATA = [
+  {
+    id: 'M-001', type: 'OSINT', source: 'MongoDB',
+    lat: 28.6139, lng: 77.2090,
+    title: 'Node Delhi-Central',
+    desc: 'High-frequency communications intercept. 47 unique signatures detected within 6-hour window.',
+    timestamp: '2026-04-27T06:14:22Z',
+    meta: { priority: 'HIGH', confidence: '87%', tags: ['comms', 'encrypted', 'HF-band'] }
+  },
+  {
+    id: 'M-002', type: 'OSINT', source: 'MongoDB',
+    lat: 19.0760, lng: 72.8777,
+    title: 'Node Mumbai-Harbor',
+    desc: 'Vessel tracking anomaly. Unregistered craft detected 3.2km offshore. AIS signal intermittent.',
+    timestamp: '2026-04-27T04:33:11Z',
+    meta: { priority: 'MEDIUM', confidence: '72%', tags: ['maritime', 'AIS', 'anomaly'] }
+  },
+  {
+    id: 'M-003', type: 'OSINT', source: 'MongoDB',
+    lat: 12.9716, lng: 77.5946,
+    title: 'Node Bangalore-Tech',
+    desc: 'Unusual network traffic spike. Dark web forum activity flagged for target keywords.',
+    timestamp: '2026-04-27T02:18:55Z',
+    meta: { priority: 'LOW', confidence: '61%', tags: ['cyber', 'dark-web', 'forum'] }
+  },
+  {
+    id: 'S-001', type: 'OSINT', source: 'S3',
+    lat: 13.0827, lng: 80.2707,
+    title: 'Feed Chennai-Coast',
+    desc: 'Social media geo-tag spike correlated with coastal zone activity. 2,400+ mentions in 3hr.',
+    timestamp: '2026-04-26T22:45:00Z',
+    meta: { priority: 'MEDIUM', confidence: '79%', tags: ['SOCMINT', 'coastal', 'geo'] }
+  },
+  {
+    id: 'S-002', type: 'OSINT', source: 'S3',
+    lat: 17.3850, lng: 78.4867,
+    title: 'Feed Hyderabad-Zone',
+    desc: 'Infrastructure maintenance activity near transit hub. Possible pre-positioning indicators.',
+    timestamp: '2026-04-26T19:20:30Z',
+    meta: { priority: 'LOW', confidence: '55%', tags: ['infrastructure', 'logistics'] }
+  },
+  {
+    id: 'S-003', type: 'OSINT', source: 'S3',
+    lat: 22.5726, lng: 88.3639,
+    title: 'Feed Kolkata-Port',
+    desc: 'Cargo manifest discrepancies flagged by automated scanner at Haldia facility.',
+    timestamp: '2026-04-26T16:10:00Z',
+    meta: { priority: 'HIGH', confidence: '91%', tags: ['cargo', 'port', 'manifest'] }
+  },
+];
+
+// ─────────────────────────────────────
+// BOOT SEQUENCE
+// ─────────────────────────────────────
+addLog('FUSION-GRID v2.4 initializing...', '#3d4f6b');
+setTimeout(() => addLog('Connecting to MongoDB Atlas...', '#3d4f6b'), 300);
+setTimeout(() => addLog('Connecting to AWS S3...', '#3d4f6b'), 600);
+
+MOCK_DATA.forEach((node, i) => {
+  setTimeout(() => {
+    nodes.push(node);
+    addMarker(node);
+    addLog(`OSINT ingested → ${node.title}`, TYPE_COLOR.OSINT);
+    updateStats();
+  }, 900 + i * 350);
+});
+
+// ─────────────────────────────────────
+// HUMINT UPLOAD
+// ─────────────────────────────────────
+const humintDZ  = document.getElementById('humint-dz');
+const humintInp = document.getElementById('humint-inp');
+
+humintDZ.addEventListener('dragover',  e => { e.preventDefault(); humintDZ.classList.add('over'); });
+humintDZ.addEventListener('dragleave', () => humintDZ.classList.remove('over'));
+humintDZ.addEventListener('drop', e => {
+  e.preventDefault(); humintDZ.classList.remove('over');
+  const f = e.dataTransfer.files[0];
+  if (f) parseHumint(f);
+});
+humintInp.addEventListener('change', e => { if (e.target.files[0]) parseHumint(e.target.files[0]); humintInp.value = ''; });
+
+function parseHumint(file) {
+  const ext = file.name.split('.').pop().toLowerCase();
+  const reader = new FileReader();
+  reader.onload = ev => {
+    let rows = [];
+    try {
+      if (ext === 'json') {
+        const p = JSON.parse(ev.target.result);
+        rows = Array.isArray(p) ? p : [p];
+      } else {
+        const r = Papa.parse(ev.target.result, { header: true, skipEmptyLines: true });
+        rows = r.data;
+      }
+    } catch {
+      addLog(`ERROR: Could not parse ${file.name}`, var(--imint));
+      return;
+    }
+
+    let added = 0;
+    rows.forEach((row, i) => {
+      const lat = parseFloat(row.lat || row.latitude || row.Lat || row.Latitude);
+      const lng = parseFloat(row.lng || row.lon  || row.longitude || row.Lng  || row.Longitude);
+      if (isNaN(lat) || isNaN(lng)) return;
+
+      const node = {
+        id:     `H-${String(nodes.length + 1).padStart(3, '0')}`,
+        type:   'HUMINT',
+        source: 'Manual Upload',
+        lat, lng,
+        title: row.title || row.Title || row.name || row.Name || `HUMINT Node ${i + 1}`,
+        desc:  row.description || row.desc || row.notes || row.Description || '',
+        timestamp: row.timestamp || new Date().toISOString(),
+        meta: {
+          priority:   row.priority   || 'MEDIUM',
+          confidence: row.confidence || 'N/A',
+          tags: row.tags ? String(row.tags).split(',').map(t => t.trim()) : ['manual']
+        }
+      };
+      nodes.push(node);
+      addMarker(node);
+      added++;
+    });
+
+    if (added > 0) {
+      addLog(`HUMINT: +${added} node${added > 1 ? 's' : ''} from "${file.name}"`, TYPE_COLOR.HUMINT);
+      updateStats();
+    } else {
+      addLog(`HUMINT WARNING: No valid nodes in "${file.name}"`, '#ff4757');
+    }
+  };
+  reader.readAsText(file);
+}
+
+// ─────────────────────────────────────
+// IMINT UPLOAD
+// ─────────────────────────────────────
+const imintDZ  = document.getElementById('imint-dz');
+const imintInp = document.getElementById('imint-inp');
+
+imintDZ.addEventListener('dragover',  e => { e.preventDefault(); imintDZ.classList.add('over'); });
+imintDZ.addEventListener('dragleave', () => imintDZ.classList.remove('over'));
+imintDZ.addEventListener('drop', e => {
+  e.preventDefault(); imintDZ.classList.remove('over');
+  const f = e.dataTransfer.files[0];
+  if (f) handleImintFile(f);
+});
+imintInp.addEventListener('change', e => { if (e.target.files[0]) handleImintFile(e.target.files[0]); imintInp.value = ''; });
+
+function handleImintFile(file) {
+  if (!/\.jpe?g$/i.test(file.name) && file.type !== 'image/jpeg') {
+    addLog('IMINT ERROR: Only JPG/JPEG accepted.', '#ff4757');
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = ev => {
+    pendingImint = { base64: ev.target.result, filename: file.name };
+    document.getElementById('modal-preview').innerHTML =
+      `<img src="${ev.target.result}" alt="preview">`;
+    document.getElementById('m-lat').value = '';
+    document.getElementById('m-lng').value = '';
+    document.getElementById('m-title').value = '';
+    document.getElementById('m-desc').value = '';
+    document.getElementById('imint-modal').classList.add('open');
+  };
+  reader.readAsDataURL(file);
+}
+
+function closeModal() {
+  document.getElementById('imint-modal').classList.remove('open');
+  pendingImint = null;
+}
+
+function confirmImint() {
+  const lat = parseFloat(document.getElementById('m-lat').value);
+  const lng = parseFloat(document.getElementById('m-lng').value);
+  if (isNaN(lat) || isNaN(lng)) {
+    document.getElementById('m-lat').style.borderColor = '#ff4757';
+    document.getElementById('m-lng').style.borderColor = '#ff4757';
+    return;
+  }
+  const node = {
+    id:     `I-${String(nodes.length + 1).padStart(3, '0')}`,
+    type:   'IMINT',
+    source: 'Image Upload',
+    lat, lng,
+    title: document.getElementById('m-title').value || `IMINT // ${pendingImint.filename}`,
+    desc:  document.getElementById('m-desc').value  || 'Satellite/field imagery — manual ingestion.',
+    timestamp: new Date().toISOString(),
+    image: pendingImint.base64,
+    meta: { priority: 'HIGH', confidence: 'RAW', tags: ['imagery', 'visual', 'manual'] }
+  };
+  nodes.push(node);
+  addMarker(node);
+  addLog(`IMINT ingested → ${node.title}`, TYPE_COLOR.IMINT);
+  updateStats();
+  map.setView([lat, lng], Math.max(map.getZoom(), 9));
+  closeModal();
+}
+
+document.getElementById('imint-modal').addEventListener('click', function(e) {
+  if (e.target === this) closeModal();
+});
+
+// ─────────────────────────────────────
+// UTC CLOCK
+// ─────────────────────────────────────
+function tick() {
+  const d = new Date();
+  const h = String(d.getUTCHours()).padStart(2,'0');
+  const m = String(d.getUTCMinutes()).padStart(2,'0');
+  const s = String(d.getUTCSeconds()).padStart(2,'0');
+  document.getElementById('clock').textContent = `${h}:${m}:${s} UTC`;
+}
+setInterval(tick, 1000);
+tick();
+</script>
+</body>
+</html>
